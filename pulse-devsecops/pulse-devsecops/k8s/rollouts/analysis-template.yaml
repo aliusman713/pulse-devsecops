@@ -1,0 +1,28 @@
+# Queries Prometheus for the error ratio of the canary pods during the
+# rollout. If the error rate exceeds 5% across two consecutive 30s windows,
+# Argo Rollouts automatically aborts and rolls back to the stable version.
+# This is what drives your "change failure rate & MTTR" metric: MTTR becomes
+# the time between the failed AnalysisRun and rollback completion, both
+# timestamped in Rollout events.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: order-api-error-rate
+  namespace: pulse
+spec:
+  args:
+    - name: service-name
+      value: order-api-canary
+  metrics:
+    - name: error-rate
+      interval: 30s
+      count: 2
+      successCondition: result[0] <= 0.05
+      failureLimit: 1
+      provider:
+        prometheus:
+          address: http://prometheus-server.observability.svc.cluster.local:80
+          query: |
+            sum(rate(pulse_order_errors_total{service="{{args.service-name}}"}[1m]))
+            /
+            sum(rate(pulse_orders_received_total{service="{{args.service-name}}"}[1m]))

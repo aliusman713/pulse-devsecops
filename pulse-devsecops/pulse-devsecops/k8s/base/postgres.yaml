@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: pulse
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports: [{ containerPort: 5432 }]
+          envFrom:
+            - secretRef: { name: pulse-db-secret }
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "pulse"] }
+            initialDelaySeconds: 5
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: pulse
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432, targetPort: 5432 }]
+---
+# In production, use External Secrets Operator or Sealed Secrets instead of
+# a raw Secret manifest committed to Git. This is a local-dev placeholder —
+# see docs/ARCHITECTURE.md "Secrets" section.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: pulse-db-secret
+  namespace: pulse
+type: Opaque
+stringData:
+  POSTGRES_USER: pulse
+  POSTGRES_PASSWORD: CHANGE_ME_use_external_secrets_operator
+  POSTGRES_DB: pulse
+  DATABASE_URL: "postgres://pulse:CHANGE_ME_use_external_secrets_operator@postgres:5432/pulse?sslmode=disable"

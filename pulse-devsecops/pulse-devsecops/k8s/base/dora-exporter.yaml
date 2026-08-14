@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dora-exporter
+  namespace: pulse
+  labels: { app: dora-exporter }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: dora-exporter }
+  template:
+    metadata:
+      labels: { app: dora-exporter }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: dora-exporter
+          image: ghcr.io/yourusername/pulse-dora-exporter:latest
+          ports: [{ containerPort: 8090 }]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 25m, memory: 32Mi }
+            limits: { cpu: 100m, memory: 64Mi }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8090 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dora-exporter
+  namespace: pulse
+  labels: { app: dora-exporter }
+spec:
+  selector: { app: dora-exporter }
+  ports: [{ port: 8090, targetPort: 8090 }]

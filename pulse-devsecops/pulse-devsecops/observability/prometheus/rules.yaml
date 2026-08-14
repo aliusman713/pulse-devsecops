@@ -1,0 +1,30 @@
+# PrometheusRule CRD (requires kube-prometheus-stack / Prometheus Operator).
+# Fires when Argo Rollouts records an aborted canary — this is your
+# MTTR start-clock signal: MTTR = alert firing time -> Rollout back to
+# "Healthy" status.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: pulse-rollout-alerts
+  namespace: pulse
+  labels: { release: prometheus }
+spec:
+  groups:
+    - name: pulse.rollouts
+      rules:
+        - alert: CanaryRolledBack
+          expr: increase(rollout_canary_status{namespace="pulse", status="Degraded"}[5m]) > 0
+          for: 0m
+          labels: { severity: critical }
+          annotations:
+            summary: "Argo Rollout for {{ $labels.name }} was automatically rolled back"
+            description: "The AnalysisTemplate detected an error-rate breach and Argo Rollouts aborted the canary. Check order-api logs and the last deploy SHA."
+
+        - alert: HighOrderErrorRate
+          expr: |
+            sum(rate(pulse_order_errors_total[5m])) / sum(rate(pulse_orders_received_total[5m])) > 0.05
+          for: 2m
+          labels: { severity: warning }
+          annotations:
+            summary: "order-api error rate above 5%"
+            description: "Sustained error rate over the last 5 minutes exceeds the 5% threshold used by the canary AnalysisTemplate."

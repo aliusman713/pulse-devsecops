@@ -1,0 +1,5 @@
+*.log
+.env
+*.sbom.json
+sbom-*.cdx.json
+.DS_Store

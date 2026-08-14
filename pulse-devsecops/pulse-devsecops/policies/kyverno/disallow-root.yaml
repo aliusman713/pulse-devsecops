@@ -1,0 +1,23 @@
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: disallow-root-and-privilege-escalation
+spec:
+  validationFailureAction: Enforce
+  background: true
+  rules:
+    - name: require-non-root
+      match:
+        any:
+          - resources: { kinds: [Pod] }
+      validate:
+        message: "Containers must run as non-root with privilege escalation disabled and no added capabilities."
+        pattern:
+          spec:
+            =(securityContext):
+              =(runAsNonRoot): true
+            containers:
+              - =(securityContext):
+                  =(allowPrivilegeEscalation): false
+                  =(capabilities):
+                    =(add): []

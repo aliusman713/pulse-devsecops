@@ -1,0 +1,26 @@
+# Admission-time supply chain gate: rejects any image in the pulse-* repos
+# that was not signed with cosign in CI. Pair this with the "sign-image"
+# step in .github/workflows/ci.yaml. Swap the public key for your real
+# cosign.pub (never commit the private key).
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-image-signature
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: verify-cosign-signature
+      match:
+        any:
+          - resources: { kinds: [Pod] }
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/yourusername/pulse-*"
+          attestors:
+            - entries:
+                - keys:
+                    publicKeys: |-
+                      -----BEGIN PUBLIC KEY-----
+                      REPLACE_WITH_YOUR_COSIGN_PUBLIC_KEY
+                      -----END PUBLIC KEY-----

@@ -1,0 +1,64 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: order-api
+  namespace: pulse
+  labels: { app: order-api }
+spec:
+  replicas: 4
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: { app: order-api }
+  template:
+    metadata:
+      labels: { app: order-api }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: order-api
+          # CI replaces :latest with a cosign-signed, digest-pinned tag on every build.
+          image: ghcr.io/yourusername/pulse-order-api:latest
+          ports: [{ containerPort: 8080 }]
+          envFrom:
+            - secretRef: { name: pulse-db-secret }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 250m, memory: 128Mi }
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            initialDelaySeconds: 5
+          readinessProbe:
+            httpGet: { path: /readyz, port: 8080 }
+            initialDelaySeconds: 5
+  strategy:
+    canary:
+      canaryService: order-api-canary
+      stableService: order-api
+      steps:
+        - setWeight: 10
+        - pause: { duration: 60s }
+        - analysis:
+            templates:
+              - templateName: order-api-error-rate
+        - setWeight: 50
+        - pause: { duration: 60s }
+        - analysis:
+            templates:
+              - templateName: order-api-error-rate
+        - setWeight: 100
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-api-canary
+  namespace: pulse
+  labels: { app: order-api }
+spec:
+  selector: { app: order-api }
+  ports: [{ port: 8080, targetPort: 8080 }]

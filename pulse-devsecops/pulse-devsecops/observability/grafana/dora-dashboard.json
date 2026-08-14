@@ -1,0 +1,52 @@
+{
+  "title": "Pulse — DORA Metrics",
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "title": "Deployment Frequency (per day)",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "sum(increase(pulse_deploy_events_total[1d]))", "legendFormat": "deploys/day" }
+      ]
+    },
+    {
+      "title": "Lead Time for Changes (merge -> deploy, minutes)",
+      "type": "stat",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "avg(pulse_lead_time_seconds) / 60", "legendFormat": "minutes" }
+      ]
+    },
+    {
+      "title": "Change Failure Rate",
+      "type": "stat",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "expr": "sum(increase(rollout_canary_status{status=\"Degraded\"}[7d])) / sum(increase(pulse_deploy_events_total[7d]))",
+          "legendFormat": "failure rate"
+        }
+      ]
+    },
+    {
+      "title": "MTTR (minutes, rollback duration)",
+      "type": "stat",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "avg(pulse_rollback_duration_seconds) / 60", "legendFormat": "minutes" }
+      ]
+    },
+    {
+      "title": "Order API Error Rate (canary gate)",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 16, "w": 24, "h": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(pulse_order_errors_total[1m])) / sum(rate(pulse_orders_received_total[1m]))",
+          "legendFormat": "error rate"
+        }
+      ]
+    }
+  ]
+}
